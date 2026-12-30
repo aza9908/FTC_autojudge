@@ -88,7 +88,7 @@ class FTCDecodeJudge:
 
         self.baskets = {}
         self.basket_radius = 80
-        self.manual_baskets = False
+        self.manual_baskets = set()  # alliances placed by hand; markers must not move them
         self.setting_basket = None
 
         # ═══════════════════════════════════════════
@@ -229,7 +229,8 @@ class FTCDecodeJudge:
                 cy = int(np.mean(c[:, 1]))
                 # Auto-assign by position: left=blue, right=red
                 alli = 'blue' if cx < mid_x else 'red'
-                self.baskets[alli] = (cx, cy, self.basket_radius)
+                if alli not in self.manual_baskets:
+                    self.baskets[alli] = (cx, cy, self.basket_radius)
                 detected.append((alli, int(marker_id), cx, cy, corners[i]))
         return detected
 
@@ -393,7 +394,7 @@ class FTCDecodeJudge:
     def mouse_cb(self, event, x, y, flags, param):
         if event == cv2.EVENT_LBUTTONDOWN and self.setting_basket:
             self.baskets[self.setting_basket] = (x, y, self.basket_radius)
-            self.manual_baskets = True
+            self.manual_baskets.add(self.setting_basket)
             print(f"  ✅ {self.setting_basket.upper()} at ({x},{y})")
             self.setting_basket = None
 
@@ -421,7 +422,7 @@ class FTCDecodeJudge:
         self.state = 'STOPPED'; self.start_time = None; self.match_time = 0
         self.tracker = BallTracker(max_gone=15, max_dist=60)
         self.scored_ids.clear(); self.events.clear()
-        if not self.manual_baskets: self.baskets.clear()
+        self.baskets = {a: b for a, b in self.baskets.items() if a in self.manual_baskets}
 
     def run(self, source=0):
         cap = cv2.VideoCapture(source)
